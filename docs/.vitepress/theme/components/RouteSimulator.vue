@@ -1,115 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import routesConfig from '../../../../config/routes.json'
+import { buildCatalog, curlCommand, trace } from '../simulator/engine.js'
 
-interface RouteDef {
-  model: string
-  tier: string
-  mode: 'direct' | 'deployment' | 'pool'
-  backend: string
-  region: string
-  accountKind: 'AIServices' | 'OpenAI' | 'Pool (AIServices)'
-  deployment: string
-  fallbackDeployment?: string
-  stripPrimaryCacheControls?: boolean
-  operations: ('chat/completions' | 'responses')[]
-  summary: string
-}
+// The catalog is built from config/routes.json and the trace logic lives in ../simulator/engine.js,
+// which scripts/check-simulator-parity.mjs holds to the Python reference model in lab/routing.py.
+const catalog = buildCatalog(routesConfig)
+const ROUTES = catalog.routes
 
-const ROUTES: RouteDef[] = [
-  {
-    model: 'gpt-6.2-sol',
-    tier: 'Frontier Reasoning',
-    mode: 'direct',
-    backend: 'foundry3',
-    region: 'eastus2',
-    accountKind: 'AIServices',
-    deployment: 'gpt-6.2-sol',
-    operations: ['responses'],
-    summary: 'Frontier reasoning model — Responses API only (rejects Chat Completions before backend transport).',
-  },
-  {
-    model: 'gpt-5.6-terra',
-    tier: 'Workhorse PTU + Spillover',
-    mode: 'deployment',
-    backend: 'foundry3',
-    region: 'eastus2',
-    accountKind: 'AIServices',
-    deployment: 'gpt-5.6-terra-ptu',
-    fallbackDeployment: 'gpt-5.6-terra-std',
-    stripPrimaryCacheControls: true,
-    operations: ['chat/completions', 'responses'],
-    summary: 'Same-account PTU→Standard spillover. Strips unsupported prompt_cache_options/breakpoint on PTU attempt 1; restores them on Standard attempt 2.',
-  },
-  {
-    model: 'gpt-5-pro',
-    tier: 'Frontier Reasoning',
-    mode: 'direct',
-    backend: 'foundry3',
-    region: 'eastus2',
-    accountKind: 'AIServices',
-    deployment: 'gpt-5-pro',
-    operations: ['responses'],
-    summary: 'Deep reasoning model — Responses API only with strict stateless guard (store: false).',
-  },
-  {
-    model: 'gpt-5-mini',
-    tier: 'Workhorse PTU + Spillover',
-    mode: 'deployment',
-    backend: 'foundry2',
-    region: 'centralus',
-    accountKind: 'AIServices',
-    deployment: 'gpt-5-mini-ptu',
-    fallbackDeployment: 'gpt-5-mini-tpm',
-    operations: ['chat/completions', 'responses'],
-    summary: 'Same-account PTU→TPM spillover on foundry2 without tripping an account-wide breaker that would impact gpt-5-nano.',
-  },
-  {
-    model: 'gpt-5-nano',
-    tier: 'Fast Router',
-    mode: 'direct',
-    backend: 'foundry2',
-    region: 'centralus',
-    accountKind: 'AIServices',
-    deployment: 'gpt-5-nano',
-    operations: ['chat/completions', 'responses'],
-    summary: 'Ultra-low-latency direct route co-located on foundry2; isolated from gpt-5-mini-ptu throttling.',
-  },
-  {
-    model: 'gpt-5.4-mini',
-    tier: 'Priority Pool (Circuit Breaker)',
-    mode: 'pool',
-    backend: 'gpt54mini-pool',
-    region: 'eastus2',
-    accountKind: 'Pool (AIServices)',
-    deployment: 'gpt-5.4-mini',
-    operations: ['chat/completions', 'responses'],
-    summary: 'Cross-account priority pool (foundry6 P1 → foundry7 P2) with native APIM 429 Retry-After circuit breaking (60s trip).',
-  },
-  {
-    model: 'gpt-4.1',
-    tier: 'Regional Direct (EU)',
-    mode: 'direct',
-    backend: 'foundry1',
-    region: 'swedencentral',
-    accountKind: 'AIServices',
-    deployment: 'gpt-4.1',
-    operations: ['chat/completions', 'responses'],
-    summary: 'Direct regional route pinned to Sweden Central for EU data-residency workloads.',
-  },
-  {
-    model: 'legacy-gpt-4o',
-    tier: 'Legacy Migration Bridge',
-    mode: 'direct',
-    backend: 'foundry4',
-    region: 'eastus2',
-    accountKind: 'OpenAI',
-    deployment: 'legacy-gpt-4o',
-    operations: ['chat/completions', 'responses'],
-    summary: 'Classic Azure OpenAI account exposed behind the exact same modern /inference/v1/ contract during migration.',
-  },
-]
-
-const selectedModel = ref('gpt-5.6-terra')
+const selectedModel = ref((ROUTES.find((r) => r.stripPrimaryCacheControls) || ROUTES[0]).model)
 const operation = ref<'responses' | 'chat/completions'>('responses')
 const faultMode = ref<'healthy' | 'primary-429' | 'both-429' | 'primary-500'>('primary-429')
 const includeCacheControls = ref(true)
@@ -118,181 +17,15 @@ const streamSse = ref(true)
 const copiedCurl = ref(false)
 
 const route = computed(() => ROUTES.find((r) => r.model === selectedModel.value) || ROUTES[0])
-
-interface SimAttempt {
-  num: number
-  backend: string
-  deployment: string
-  status: number
-  note: string
-  cacheControlsStatus: string
-}
-
-const sim = computed(() => {
-  const r = route.value
-  const op = operation.value
-
-  // Inbound guard 1: Stateless Responses check
-  if (op === 'responses' && includeStatefulFlag.value) {
-    return {
-      finalStatus: 400,
-      verdict: 'REJECTED AT GATEWAY (stateless_requests_only)',
-      tone: 'err',
-      reason: 'APIM rejects previous_response_id / conversation / store=true before touching any backend so multi-account failover never breaks state.',
-      attempts: [] as SimAttempt[],
-      circuitState: 'Unchanged (blocked inbound)',
-    }
-  }
-
-  // Inbound guard 2: Operation compatibility check
-  if (!r.operations.includes(op)) {
-    return {
-      finalStatus: 400,
-      verdict: 'REJECTED AT GATEWAY (unsupported_operation)',
-      tone: 'err',
-      reason: `${r.model} supports only ${r.operations.join(', ')} — APIM blocks invalid Chat Completions calls at the edge without wasting backend quota.`,
-      attempts: [] as SimAttempt[],
-      circuitState: 'Unchanged (blocked inbound)',
-    }
-  }
-
-  const attempts: SimAttempt[] = []
-  const primaryBackend = r.mode === 'pool' ? 'foundry6' : r.backend
-  const secondaryBackend = r.mode === 'pool' ? 'foundry7' : r.backend
-  const secondaryDeployment = r.mode === 'deployment' && r.fallbackDeployment ? r.fallbackDeployment : r.deployment
-
-  const ptuCacheNote = includeCacheControls.value
-    ? r.stripPrimaryCacheControls
-      ? 'Stripped prompt_cache_options & prompt_cache_breakpoint (GPT-5.6 PTU-M safe); preserved prompt_cache_key'
-      : 'Passed prompt_cache_options, breakpoints & prompt_cache_key intact'
-    : 'No explicit cache controls in request'
-
-  if (faultMode.value === 'healthy') {
-    attempts.push({
-      num: 1,
-      backend: primaryBackend,
-      deployment: r.deployment,
-      status: 200,
-      note: streamSse.value ? 'Unbuffered SSE stream (buffer-response="false")' : 'JSON 200 OK via Managed Identity',
-      cacheControlsStatus: ptuCacheNote,
-    })
-    return {
-      finalStatus: 200,
-      verdict: `200 OK · ${primaryBackend} / ${r.deployment}`,
-      tone: 'ok',
-      reason: 'Single-hop Managed Identity route; client API keys stripped inbound.',
-      attempts,
-      circuitState: r.mode === 'pool' ? 'foundry6 CLOSED (healthy P1)' : 'No account breaker (direct/deployment)',
-    }
-  }
-
-  if (faultMode.value === 'primary-500') {
-    attempts.push({
-      num: 1,
-      backend: primaryBackend,
-      deployment: r.deployment,
-      status: 500,
-      note: 'Returned upstream 500 immediately — APIM NEVER auto-replays 5xx/408/401/403 to avoid duplicate inference.',
-      cacheControlsStatus: ptuCacheNote,
-    })
-    return {
-      finalStatus: 500,
-      verdict: `500 UPSTREAM PRESERVED (No Unsafe Replay)`,
-      tone: 'warn',
-      reason: 'Retry condition strictly matches StatusCode == 429 on non-direct routes; 5xx errors pass back cleanly.',
-      attempts,
-      circuitState: r.mode === 'pool' ? 'foundry6 CLOSED (429-only breaker)' : 'No breaker tripped',
-    }
-  }
-
-  // 429 scenarios
-  attempts.push({
-    num: 1,
-    backend: primaryBackend,
-    deployment: r.deployment,
-    status: 429,
-    note: 'Primary throttled (HTTP 429 + Retry-After: 60). Buffered request body ready for bounded replay.',
-    cacheControlsStatus: ptuCacheNote,
-  })
-
-  if (r.mode === 'direct') {
-    return {
-      finalStatus: 429,
-      verdict: `429 RETURNED (Direct Route — No Silent Model Swap)`,
-      tone: 'warn',
-      reason: `${r.model} uses mode="direct"; gateway preserves 429 rather than silently degrading to a different model family.`,
-      attempts,
-      circuitState: 'Direct route (no pool breaker)',
-    }
-  }
-
-  const secondStatus = faultMode.value === 'both-429' ? 429 : 200
-  const secondCacheNote = includeCacheControls.value
-    ? r.stripPrimaryCacheControls
-      ? 'RESTORED prompt_cache_options & prompt_cache_breakpoint from original-body for Standard PAYG leg!'
-      : 'Passed prompt_cache_options, breakpoints & prompt_cache_key intact'
-    : 'No explicit cache controls in request'
-
-  attempts.push({
-    num: 2,
-    backend: secondaryBackend,
-    deployment: secondaryDeployment,
-    status: secondStatus,
-    note:
-      secondStatus === 200
-        ? r.mode === 'deployment'
-          ? `Same-account spillover succeeded on ${secondaryDeployment} (replayed cleanly from original-body)`
-          : `Priority-pool failover succeeded on ${secondaryBackend} (foundry6 circuit tripped for Retry-After)`
-        : 'Secondary also throttled (HTTP 429). Bounded retry budget (count="1") exhausted; returns JSON 429 (even if stream=true).',
-    cacheControlsStatus: secondCacheNote,
-  })
-
-  return {
-    finalStatus: secondStatus,
-    verdict:
-      secondStatus === 200
-        ? `200 OK AFTER SPILLOVER · ${secondaryBackend} / ${secondaryDeployment}`
-        : `429 BOUNDED BUDGET EXHAUSTED (Next Pool Call -> 503)`,
-    tone: secondStatus === 200 ? 'ok' : 'err',
-    reason:
-      secondStatus === 200
-        ? r.mode === 'deployment'
-          ? `Rewrote model to ${secondaryDeployment} on ${secondaryBackend} without tripping an account-wide breaker.`
-          : `Tripped foundry6 circuit breaker (honoring Retry-After) and shifted subsequent traffic to foundry7 until recovery.`
-        : r.mode === 'pool'
-          ? 'Both foundry6 and foundry7 circuits are now open; subsequent requests immediately return HTTP 503 with Retry-After.'
-          : 'Both primary PTU and fallback Standard deployments returned 429; gateway preserves Retry-After cleanly.',
-    attempts,
-    circuitState:
-      r.mode === 'pool'
-        ? secondStatus === 200
-          ? 'foundry6 OPEN (60s) · foundry7 CLOSED'
-          : 'foundry6 OPEN · foundry7 OPEN -> 503'
-        : 'None (deployment-scoped spillover preserves sibling models)',
-  }
-})
-
-const curlSnippet = computed(() => {
-  const r = route.value
-  const op = operation.value
-  const body: Record<string, unknown> = { model: r.model }
-  if (includeCacheControls.value) {
-    body.prompt_cache_key = `app:${r.model.replace(/\./g, '-')}:v1:shard-0`
-    body.prompt_cache_options = { mode: 'explicit', ttl: '30m' }
-  }
-  if (op === 'responses') {
-    body.input = includeCacheControls.value
-      ? [{ role: 'developer', content: [{ type: 'input_text', text: 'Static T0 prefix', prompt_cache_breakpoint: { mode: 'explicit' } }] }]
-      : 'Explain the routing path.'
-    body.store = includeStatefulFlag.value
-    if (includeStatefulFlag.value) body.previous_response_id = 'resp_stateful_blocked'
-  } else {
-    body.messages = [{ role: 'user', content: 'Explain the routing path.' }]
-  }
-  if (streamSse.value) body.stream = true
-
-  return `curl -i http://127.0.0.1:8080/inference/v1/${op} \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(body)}'`
-})
+const options = computed(() => ({
+  operation: operation.value,
+  faultMode: faultMode.value,
+  includeCacheControls: includeCacheControls.value,
+  includeStatefulFlag: includeStatefulFlag.value,
+  streamSse: streamSse.value,
+}))
+const sim = computed(() => trace(catalog, route.value, options.value))
+const curlSnippet = computed(() => curlCommand(catalog, route.value, options.value))
 
 async function copyCurl() {
   try {
@@ -342,7 +75,7 @@ onMounted(() => {
         <span>Public Model Alias</span>
         <select v-model="selectedModel">
           <option v-for="r in ROUTES" :key="r.model" :value="r.model">
-            {{ r.model }} — {{ r.tier }} ({{ r.region }})
+            {{ r.model }} — {{ r.tierLabel }} ({{ r.region }})
           </option>
         </select>
       </label>

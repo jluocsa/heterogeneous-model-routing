@@ -37,6 +37,9 @@ jobs:
           python3 -m unittest discover -s tests -p "test_*.py" -v
           python3 -m lab.demo
 
+      - name: Verify browser simulator parity with the Python reference model
+        run: npm run check:simulator
+
       - name: Compile Bicep IaC templates
         run: |
           mkdir -p build
