@@ -1,0 +1,88 @@
+@baseUrl = http://127.0.0.1:8080/inference/v1
+
+### 1. Frontier Responses-only route (gpt-6.2-sol)
+POST {{baseUrl}}/responses
+Content-Type: application/json
+
+{
+  "model": "gpt-6.2-sol",
+  "prompt_cache_key": "app:planner:v2:shard-0",
+  "prompt_cache_options": {"mode": "explicit", "ttl": "30m"},
+  "input": [
+    {
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Static methodology prefix (>=1,024 tokens in production).",
+          "prompt_cache_breakpoint": {"mode": "explicit"}
+        }
+      ]
+    },
+    {"role": "user", "content": "Explain the routing path."}
+  ],
+  "store": false
+}
+
+### 2. Expected 400: do not silently convert Responses-only gpt-6.2-sol to Chat Completions
+POST {{baseUrl}}/chat/completions
+Content-Type: application/json
+
+{
+  "model": "gpt-6.2-sol",
+  "messages": [{"role": "user", "content": "This should be rejected before backend transport."}]
+}
+
+### 3. SKU-aware GPT-5.6 PTU -> Standard spillover:
+###    Start with --fail-once foundry3/gpt-5.6-terra-ptu:429
+###    Attempt 1 strips prompt_cache_options & prompt_cache_breakpoint on PTU; Attempt 2 restores them on Standard.
+POST {{baseUrl}}/responses
+Content-Type: application/json
+
+{
+  "model": "gpt-5.6-terra",
+  "prompt_cache_key": "app:evaluator:v1:shard-0",
+  "prompt_cache_options": {"mode": "explicit", "ttl": "30m"},
+  "input": [
+    {
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Static T0 instructions.",
+          "prompt_cache_breakpoint": {"mode": "explicit"}
+        }
+      ]
+    },
+    {"role": "user", "content": "Evaluate this excerpt."}
+  ],
+  "store": false
+}
+
+### 4. Same-account PTU -> TPM deployment failover: start with --fail-once foundry2/gpt-5-mini-ptu:429
+POST {{baseUrl}}/chat/completions
+Content-Type: application/json
+
+{
+  "model": "gpt-5-mini",
+  "messages": [{"role": "user", "content": "Explain same-account deployment spillover."}]
+}
+
+### 5. Cross-account priority-pool failover + SSE: start with --fail-once foundry6:429
+POST {{baseUrl}}/chat/completions
+Content-Type: application/json
+
+{
+  "model": "gpt-5.4-mini",
+  "messages": [{"role": "user", "content": "Explain priority-pool circuit breaking."}],
+  "stream": true
+}
+
+### 6. Low-cost fast router unaffected by sibling deployment 429s
+POST {{baseUrl}}/chat/completions
+Content-Type: application/json
+
+{
+  "model": "gpt-5-nano",
+  "messages": [{"role": "user", "content": "Classify intent."}]
+}

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jluocsa.github.io/heterogeneous-model-routing/sitemap.xml

@@ -1,0 +1,23 @@
+{
+  "name": "heterogeneous-model-routing",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Heterogeneous Multi-Model Routing on Azure — No single model fits all. Spec-driven APIM policy & OpenAPI generator, keyless Managed Identity Bicep, Responses-only guards, SKU-aware GPT-5.6 PTU breakpoint stripping, dual-mode 429 spillover, and zero-spend offline HTTP/SSE simulator.",
+  "scripts": {
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs",
+    "render": "node scripts/run-python.mjs -m lab.render",
+    "check:sanitized": "node scripts/check-sanitized.mjs",
+    "check:render": "node scripts/run-python.mjs -m lab.render --check",
+    "check:python": "node scripts/run-python.mjs -m unittest discover -s tests -p test_*.py && node scripts/run-python.mjs -m lab.demo",
+    "check:links": "node scripts/run-python.mjs scripts/check-links.py --self-test && node scripts/run-python.mjs scripts/check-links.py",
+    "cards:build": "node scripts/build-marketing-cards.mjs",
+    "deploy:pages": "node scripts/deploy-gh-pages.mjs",
+    "verify": "npm run check:sanitized && npm run check:render && npm run check:python && npm run docs:build && npm run check:links"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
+  }
+}

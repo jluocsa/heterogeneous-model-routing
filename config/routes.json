@@ -1,0 +1,93 @@
+{
+  "api": {
+    "id": "heterogeneous-model-routing",
+    "path": "inference/v1",
+    "max_request_bytes": 102400
+  },
+  "resources": [
+    {"id": "foundry1", "region": "swedencentral", "kind": "AIServices", "serving": true},
+    {"id": "foundry2", "region": "centralus", "kind": "AIServices", "serving": true},
+    {"id": "foundry3", "region": "eastus2", "kind": "AIServices", "serving": true},
+    {"id": "foundry4", "region": "eastus2", "kind": "OpenAI", "serving": true},
+    {"id": "foundry5", "region": "eastus2", "kind": "AIServices", "serving": false, "discovers": "foundry4"},
+    {"id": "foundry6", "region": "eastus2", "kind": "AIServices", "serving": true},
+    {"id": "foundry7", "region": "eastus2", "kind": "AIServices", "serving": true}
+  ],
+  "pool": {
+    "id": "gpt54mini-pool",
+    "trip_seconds": 60,
+    "members": [
+      {"backend": "foundry6", "priority": 1},
+      {"backend": "foundry7", "priority": 2}
+    ]
+  },
+  "routes": [
+    {
+      "model": "gpt-6.2-sol",
+      "tier": "frontier-reasoning",
+      "mode": "direct",
+      "backend": "foundry3",
+      "deployment": "gpt-6.2-sol",
+      "operations": ["responses"]
+    },
+    {
+      "model": "gpt-5.6-terra",
+      "tier": "workhorse-ptu-spillover",
+      "mode": "deployment",
+      "backend": "foundry3",
+      "deployment": "gpt-5.6-terra-ptu",
+      "fallback_deployment": "gpt-5.6-terra-std",
+      "strip_primary_cache_controls": true,
+      "operations": ["chat/completions", "responses"]
+    },
+    {
+      "model": "gpt-5-pro",
+      "tier": "frontier-reasoning",
+      "mode": "direct",
+      "backend": "foundry3",
+      "deployment": "gpt-5-pro",
+      "operations": ["responses"]
+    },
+    {
+      "model": "gpt-5-mini",
+      "tier": "workhorse-ptu-spillover",
+      "mode": "deployment",
+      "backend": "foundry2",
+      "deployment": "gpt-5-mini-ptu",
+      "fallback_deployment": "gpt-5-mini-tpm",
+      "operations": ["chat/completions", "responses"]
+    },
+    {
+      "model": "gpt-5-nano",
+      "tier": "fast-router",
+      "mode": "direct",
+      "backend": "foundry2",
+      "deployment": "gpt-5-nano",
+      "operations": ["chat/completions", "responses"]
+    },
+    {
+      "model": "gpt-5.4-mini",
+      "tier": "priority-pool",
+      "mode": "pool",
+      "backend": "gpt54mini-pool",
+      "deployment": "gpt-5.4-mini",
+      "operations": ["chat/completions", "responses"]
+    },
+    {
+      "model": "gpt-4.1",
+      "tier": "regional-direct",
+      "mode": "direct",
+      "backend": "foundry1",
+      "deployment": "gpt-4.1",
+      "operations": ["chat/completions", "responses"]
+    },
+    {
+      "model": "legacy-gpt-4o",
+      "tier": "legacy-migration",
+      "mode": "direct",
+      "backend": "foundry4",
+      "deployment": "legacy-gpt-4o",
+      "operations": ["chat/completions", "responses"]
+    }
+  ]
+}

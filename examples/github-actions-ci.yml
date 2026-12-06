@@ -1,0 +1,49 @@
+name: CI Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install VitePress dependencies
+        run: npm ci
+
+      - name: Sanitization gate
+        run: npm run check:sanitized
+
+      - name: Verify generated APIM policy & OpenAPI contract
+        run: python3 -m lab.render --check
+
+      - name: Run Python unit & HTTP/SSE simulator tests
+        run: |
+          python3 -m unittest discover -s tests -p "test_*.py" -v
+          python3 -m lab.demo
+
+      - name: Compile Bicep IaC templates
+        run: |
+          mkdir -p build
+          az bicep build --file infra/main.bicep --outfile build/main.json
+          az bicep build --file infra/foundation.bicep --outfile build/foundation.json
+
+      - name: Build VitePress site & verify local links
+        run: |
+          npm run docs:build
+          npm run check:links

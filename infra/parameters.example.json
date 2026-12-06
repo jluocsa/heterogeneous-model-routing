@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "apimName": {"value": "REPLACE_WITH_YOUR_APIM"},
+    "backends": {
+      "value": {
+        "foundry1": {"resourceName": "REPLACE_FOUNDRY1", "endpoint": "https://foundry1.example.invalid"},
+        "foundry2": {"resourceName": "REPLACE_FOUNDRY2", "endpoint": "https://foundry2.example.invalid"},
+        "foundry3": {"resourceName": "REPLACE_FOUNDRY3", "endpoint": "https://foundry3.example.invalid"},
+        "foundry4": {"resourceName": "REPLACE_FOUNDRY4", "endpoint": "https://foundry4.example.invalid"},
+        "foundry6": {"resourceName": "REPLACE_FOUNDRY6", "endpoint": "https://foundry6.example.invalid"},
+        "foundry7": {"resourceName": "REPLACE_FOUNDRY7", "endpoint": "https://foundry7.example.invalid"}
+      }
+    }
+  }
+}

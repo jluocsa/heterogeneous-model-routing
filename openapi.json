@@ -1,0 +1,201 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Heterogeneous Multi-Model Routing Gateway",
+    "version": "1.0.0",
+    "description": "Declarative Azure API Management inference contract for heterogeneous Microsoft Foundry & classic Azure OpenAI models."
+  },
+  "paths": {
+    "/chat/completions": {
+      "post": {
+        "operationId": "chat-completions",
+        "summary": "Route stateless chat/completions by public model alias",
+        "description": "Enabled aliases: gpt-5.6-terra, gpt-5-mini, gpt-5-nano, gpt-5.4-mini, gpt-4.1, legacy-gpt-4o",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Backend JSON or unbuffered SSE response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, oversized, unsupported, or stateful request."
+          },
+          "401": {
+            "description": "APIM subscription authorization failed."
+          },
+          "415": {
+            "description": "Unsupported content type."
+          },
+          "429": {
+            "description": "Backend throttled after the bounded attempt budget."
+          },
+          "503": {
+            "description": "All members of the backend pool are unavailable."
+          },
+          "default": {
+            "description": "Other backend or gateway errors; no automatic 5xx replay."
+          }
+        }
+      }
+    },
+    "/responses": {
+      "post": {
+        "operationId": "responses",
+        "summary": "Route stateless responses by public model alias",
+        "description": "Enabled aliases: gpt-6.2-sol, gpt-5.6-terra, gpt-5-pro, gpt-5-mini, gpt-5-nano, gpt-5.4-mini, gpt-4.1, legacy-gpt-4o",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponsesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Backend JSON or unbuffered SSE response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid, oversized, unsupported, or stateful request."
+          },
+          "401": {
+            "description": "APIM subscription authorization failed."
+          },
+          "415": {
+            "description": "Unsupported content type."
+          },
+          "429": {
+            "description": "Backend throttled after the bounded attempt budget."
+          },
+          "503": {
+            "description": "All members of the backend pool are unavailable."
+          },
+          "default": {
+            "description": "Other backend or gateway errors; no automatic 5xx replay."
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "apimSubscription": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "apimSubscription": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Ocp-Apim-Subscription-Key"
+      }
+    },
+    "schemas": {
+      "ChatRequest": {
+        "type": "object",
+        "required": [
+          "model",
+          "messages"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Public routing alias, not a resource URL."
+          },
+          "stream": {
+            "type": "boolean",
+            "default": false
+          },
+          "messages": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "ResponsesRequest": {
+        "type": "object",
+        "required": [
+          "model",
+          "input"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Public routing alias, not a resource URL."
+          },
+          "stream": {
+            "type": "boolean",
+            "default": false
+          },
+          "input": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {}
+              }
+            ]
+          },
+          "store": {
+            "type": "boolean",
+            "enum": [
+              false
+            ],
+            "default": false
+          },
+          "background": {
+            "type": "boolean",
+            "enum": [
+              false
+            ],
+            "default": false
+          }
+        }
+      }
+    }
+  }
+}

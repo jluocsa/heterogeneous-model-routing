@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "Heterogeneous Multi-Model Routing on Azure"
+message: "If you reuse this declarative APIM route catalog, generated policy XML, keyless Bicep IaC, or offline HTTP/SSE failover simulator, please cite this repository."
+type: software
+authors:
+  - name: "Heterogeneous Multi-Model Routing Contributors"
+repository-code: "https://github.com/jluocsa/heterogeneous-model-routing"
+url: "https://jluocsa.github.io/heterogeneous-model-routing/"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-06"
+keywords:
+  - azure-apim
+  - microsoft-foundry
+  - azure-openai
+  - multi-model-routing
+  - ai-gateway
+  - ptu-spillover
+  - circuit-breaker
+  - responses-api
+  - bicep
+  - gpt-6.2
