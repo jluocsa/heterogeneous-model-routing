@@ -23,7 +23,7 @@ Production enterprise AI applications no longer send every prompt to one model. 
 
 This repository provides a **deterministic, spec-driven AI gateway reference implementation** (not an opaque ML prompt classifier):
 
-- **One single source of truth ([`config/routes.json`](config/routes.json)):** Generates [`policies/policy.xml`](policies/policy.xml), [`openapi.json`](openapi.json), and drives [`infra/main.bicep`](infra/main.bicep) — verified in CI with `python -m lab.render --check`.
+- **One single source of truth ([`config/routes.json`](config/routes.json)):** Generates [`policies/policy.xml`](policies/policy.xml), [`openapi.json`](openapi.json), and drives [`infra/main.bicep`](infra/main.bicep) — verified in CI with `python -m lab.render --check`. The browser Route Simulator reads the same catalog, and `npm run check:simulator` holds it to the Python reference model.
 - **Modern OpenAI v1 + Responses-only capability guards:** Exposes one clean `/inference/v1/chat/completions` & `/inference/v1/responses` surface, rejects Chat Completions against Responses-only frontier models (`gpt-6.2-sol`, `gpt-5-pro`) at the edge, and enforces stateless Responses (`store: false`, rejecting `previous_response_id` / `conversation` / `background: true`) so multi-backend failover stays safe.
 - **Dual-mode bounded HTTP `429` resilience:**
   1. **Same-account deployment failover (`PTU → PAYG`):** Rewrites only `body["model"]` on `429` (`gpt-5-mini-ptu → gpt-5-mini-tpm`; `gpt-5.6-terra-ptu → gpt-5.6-terra-std`) *without* tripping an account-wide circuit breaker that would knock out sibling deployments (`gpt-5-nano`).
@@ -129,7 +129,7 @@ See the [Deployment Guide & 11-Point Live Azure Acceptance Checklist](https://jl
 
 ```bash
 npm ci
-npm run verify      # sanitization + render --check + 40 Python tests + demo + VitePress build + link integrity
+npm run verify      # sanitization + render --check + 40 Python tests + demo + simulator parity + VitePress build + link integrity
 npm run docs:dev    # local VitePress site + interactive Route & Failover Simulator
 ```
 

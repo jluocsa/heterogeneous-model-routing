@@ -2,6 +2,17 @@
 
 All notable changes to **Heterogeneous Multi-Model Routing on Azure** are documented in this file.
 
+## [Unreleased]
+
+### Added
+- `npm run check:simulator`, now part of `npm run verify`: replays every reachable state of the browser Route Simulator through the Python reference model (`python -m lab.trace`) and fails on any difference in rejection code, backend attempts, cache-control rewriting, open pool circuits, or the outcome of the next request.
+
+### Changed
+- The browser Route Simulator builds its catalog from `config/routes.json` instead of a hand-maintained copy. Its trace logic moved to `docs/.vitepress/theme/simulator/engine.js`.
+
+### Fixed
+- Browser simulator: a `deployment` route whose PTU and fallback legs both return `429` no longer shows "Next Pool Call -> 503". No breaker trips on that path, so the next call goes back to the primary deployment.
+
 ## [1.0.0] — 2026-12-06
 
 ### Added

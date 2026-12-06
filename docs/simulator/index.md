@@ -25,6 +25,8 @@ This browser trace models the exact behavioral contract implemented in `lab/rout
 - **Bounded 429-Only Retries (`count="1"`):** Retries strictly on HTTP `429` for `deployment` and `pool` routes. Direct routes (`gpt-6.2-sol`, `gpt-5-pro`, `gpt-5-nano`, `gpt-4.1`, `legacy-gpt-4o`) and non-429 errors (`401`/`403`/`408`/`500`/`503`) are never replayed.
 - **SKU-Aware Prompt Cache Rewriting:** On `gpt-5.6-terra`, Attempt 1 (`gpt-5.6-terra-ptu`) strips `prompt_cache_options` and `prompt_cache_breakpoint` while preserving `prompt_cache_key`; Attempt 2 (`gpt-5.6-terra-std`) replays from `original-body` with all cache breakpoints restored.
 
+The route catalog is read from `config/routes.json` at build time. `npm run check:simulator` replays every reachable state of this page through `lab/routing.py` and fails on any difference, so drift from the reference model fails verification.
+
 ## Next Steps
 
 - [Read the 3-Region Heterogeneous Architecture](/architecture/)
