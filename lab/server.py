@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import socket
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlsplit
 
@@ -63,6 +64,11 @@ def create_server(port: int = 8080, config: Config | None = None, transport: Moc
                 self.send_header(key, value)
             self.end_headers()
             self.wfile.write(body)
+            self.wfile.flush()
+            try:
+                self.connection.shutdown(socket.SHUT_WR)
+            except OSError:
+                pass
             self.close_connection = True
 
         def send_json(self, status: int, body: dict[str, object], headers: dict[str, str] | None = None) -> None:
@@ -113,7 +119,7 @@ def create_server(port: int = 8080, config: Config | None = None, transport: Moc
             except RequestError as error:
                 if not body_read:
                     raw_len = self.headers.get("Content-Length", "")
-                    if raw_len.isdigit() and 0 < int(raw_len) <= settings.max_request_bytes:
+                    if raw_len.isdigit() and 0 < int(raw_len) <= settings.max_request_bytes + 4096:
                         try:
                             self.rfile.read(int(raw_len))
                         except OSError:
