@@ -12,6 +12,7 @@ All notable changes to **Heterogeneous Multi-Model Routing on Azure** are docume
 
 ### Fixed
 - Browser simulator: a `deployment` route whose PTU and fallback legs both return `429` no longer shows "Next Pool Call -> 503". No breaker trips on that path, so the next call goes back to the primary deployment.
+- Offline gateway: the stateless Responses guard now runs before alias and operation resolution, in the inbound order of the generated `policies/policy.xml`. An unknown alias sent with `previous_response_id` returns `stateless_requests_only` instead of `unknown_model`.
 
 ## [1.0.0] — 2026-12-06
 

@@ -93,16 +93,9 @@ class Gateway:
         model = payload.get("model")
         if not isinstance(model, str) or not model:
             raise RequestError("model must be a non-empty string.")
-        route = self.routes.get(model)
-        if route is None:
-            raise RequestError(f"Unknown model alias: {model}", code="unknown_model")
-        if operation not in route.operations:
-            raise RequestError(
-                f"{model} supports only {', '.join(route.operations)} in this gateway.",
-                code="unsupported_operation",
-            )
         if "stream" in payload and type(payload["stream"]) is not bool:
             raise RequestError("stream must be a boolean.")
+        # Same order as the generated policy: body shape, then the stateless guard, then alias and operation.
         if operation == "chat/completions":
             messages = payload.get("messages")
             if not isinstance(messages, list) or not messages or not all(isinstance(item, dict) for item in messages):
@@ -121,6 +114,14 @@ class Gateway:
                         f"{key} must be false in this stateless gateway.",
                         code="stateless_requests_only",
                     )
+        route = self.routes.get(model)
+        if route is None:
+            raise RequestError(f"Unknown model alias: {model}", code="unknown_model")
+        if operation not in route.operations:
+            raise RequestError(
+                f"{model} supports only {', '.join(route.operations)} in this gateway.",
+                code="unsupported_operation",
+            )
         return route, payload
 
     def _retry_delay(self, headers: dict[str, str]) -> float:
