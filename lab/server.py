@@ -75,6 +75,7 @@ def create_server(port: int = 8080, config: Config | None = None, transport: Moc
                 self.send_json(404, {"error": {"code": "not_found", "message": "Only /healthz and the POST inference operations are exposed."}})
 
         def do_POST(self) -> None:
+            body_read = False
             try:
                 path = urlsplit(self.path).path
                 if not path.startswith(prefix):
@@ -91,6 +92,7 @@ def create_server(port: int = 8080, config: Config | None = None, transport: Moc
                 if length < 1 or length > settings.max_request_bytes:
                     raise RequestError("Request body is empty or exceeds the configured byte limit.")
                 raw = self.rfile.read(length)
+                body_read = True
                 if len(raw) != length:
                     raise RequestError("Request body ended before Content-Length.")
                 try:
@@ -109,6 +111,13 @@ def create_server(port: int = 8080, config: Config | None = None, transport: Moc
                 else:
                     self.send_json(outcome.response.status, outcome.response.body, headers)
             except RequestError as error:
+                if not body_read:
+                    raw_len = self.headers.get("Content-Length", "")
+                    if raw_len.isdigit() and 0 < int(raw_len) <= settings.max_request_bytes:
+                        try:
+                            self.rfile.read(int(raw_len))
+                        except OSError:
+                            pass
                 LOGGER.warning("Rejected local request: %s", error.code)
                 self.send_json(error.status, error.body())
 
