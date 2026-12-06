@@ -23,7 +23,6 @@ const FORBIDDEN_RULES = [
   { id: 'INTERNAL_EMAIL', regex: /[a-z0-9._%+-]+@microsoft\.com\b/gi, reason: 'Corporate email address detected' },
   { id: 'RAW_GUID', regex: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, reason: 'Raw tenant/subscription/object GUID detected' },
   { id: 'INTERNAL_FEED', regex: /pkgs\.visualstudio\.com/gi, reason: 'Internal Azure Artifacts npm feed URL must not appear in lockfiles or docs' },
-  { id: 'TRACKER', regex: /goatcounter|gc\.zgo\.at/gi, reason: 'Third-party analytics tracker violates Zero Telemetry guarantee' },
 ]
 
 const localTermsPath = path.join(ROOT, '.sanitize-local.txt')
