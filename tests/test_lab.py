@@ -285,6 +285,10 @@ class RoutingTests(unittest.TestCase):
             with self.subTest(key=key, value=value):
                 with self.assertRaises(RequestError):
                     self.gateway.handle("responses", {**request("gpt-5.4-mini", True), key: value})
+        # The policy runs its stateless guard before alias resolution, so that code wins for an unknown alias too.
+        with self.assertRaises(RequestError) as rejected:
+            self.gateway.handle("responses", {**request("unlisted-model", True), "previous_response_id": "resp_old"})
+        self.assertEqual("stateless_requests_only", rejected.exception.code)
         self.assertEqual([], self.transport.calls)
 
     def test_responses_failover_rewrites_model_and_disables_storage(self) -> None:
@@ -359,6 +363,10 @@ class GeneratedArtifactTests(unittest.TestCase):
         self.assertEqual({"api-key", "Ocp-Apim-Subscription-Key"}, removed)
         rewrite = self.policy.find("./inbound/rewrite-uri")
         self.assertEqual("false", rewrite.get("copy-unmatched-params"))
+        guards = [item.find("when").get("condition") for item in self.policy.findall("./inbound/choose")]
+        stateless = next(index for index, condition in enumerate(guards) if "previous_response_id" in condition)
+        routing = next(index for index, condition in enumerate(guards) if "requested-model" in condition)
+        self.assertLess(stateless, routing, "lab.routing.Gateway.validate mirrors this inbound guard order")
 
     def test_openapi_operation_ids_match_policy(self) -> None:
         document = openapi_document(self.config)
