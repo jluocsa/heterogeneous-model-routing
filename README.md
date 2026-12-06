@@ -9,6 +9,14 @@
 
 ---
 
+### Watch the 1:41 Intro Trailer
+
+[![Watch the 1:41 Heterogeneous Multi-Model Routing Intro Trailer](docs/public/video/readme-video-card.png)](https://jluocsa.github.io/heterogeneous-model-routing/#trailer)
+
+> Direct browser playback with sound, live Route Simulator proof, and synchronized captions on the [live site](https://jluocsa.github.io/heterogeneous-model-routing/#trailer) — or [stream / download the 1080p MP4 directly](https://jluocsa.github.io/heterogeneous-model-routing/video/heterogeneous-model-routing-intro.mp4?v=1).
+
+---
+
 ## Why Heterogeneous Multi-Model Routing?
 
 Production enterprise AI applications no longer send every prompt to one model. Modern agentic workloads combine **low-latency nano/mini routers**, **PTU-backed workhorses with PAYG burst spillover**, **Responses-API-only frontier reasoning models (`gpt-6.2-sol`, `gpt-5-pro`)**, and **pinned legacy deployments (`gpt-4.1`, `legacy-gpt-4o`)** spread across staggered Azure regions and mixed **Microsoft Foundry `AIServices` + classic Azure OpenAI** accounts.

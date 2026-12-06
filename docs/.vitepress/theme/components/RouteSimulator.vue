@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 interface RouteDef {
   model: string
@@ -301,6 +301,28 @@ async function copyCurl() {
     setTimeout(() => { copiedCurl.value = false }, 2000)
   } catch {}
 }
+
+onMounted(() => {
+  if (typeof window === 'undefined' || !window.location?.search) return
+  const params = new URLSearchParams(window.location.search)
+  const m = params.get('model')
+  if (m && ROUTES.some((r) => r.model === m)) selectedModel.value = m
+  const op = params.get('op')
+  if (op === 'responses' || op === 'chat/completions') operation.value = op
+  const fault = params.get('fault')
+  if (fault === 'healthy' || fault === 'primary-429' || fault === 'both-429' || fault === 'primary-500') {
+    faultMode.value = fault
+  }
+  const cache = params.get('cache')
+  if (cache === '0' || cache === 'false') includeCacheControls.value = false
+  else if (cache === '1' || cache === 'true') includeCacheControls.value = true
+  const stateful = params.get('stateful')
+  if (stateful === '1' || stateful === 'true') includeStatefulFlag.value = true
+  else if (stateful === '0' || stateful === 'false') includeStatefulFlag.value = false
+  const stream = params.get('stream')
+  if (stream === '0' || stream === 'false') streamSse.value = false
+  else if (stream === '1' || stream === 'true') streamSse.value = true
+})
 </script>
 
 <template>

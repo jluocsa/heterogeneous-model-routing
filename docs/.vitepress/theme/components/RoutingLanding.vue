@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
+import IntroVideoShowcase from './IntroVideoShowcase.vue'
 
 const heroStack = [
   {
@@ -189,6 +190,9 @@ const catalog = [
         </div>
       </div>
     </section>
+
+    <!-- Embedded 1:41 Intro Trailer -->
+    <IntroVideoShowcase />
 
     <section class="ms-section">
       <div class="ms-container">
