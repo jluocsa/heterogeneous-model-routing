@@ -15,6 +15,7 @@
     "check:simulator": "node scripts/check-simulator-parity.mjs --self-test && node scripts/check-simulator-parity.mjs",
     "check:links": "node scripts/run-python.mjs scripts/check-links.py --self-test && node scripts/run-python.mjs scripts/check-links.py",
     "cards:build": "node scripts/build-marketing-cards.mjs",
+    "diagram:build": "node scripts/build-architecture-diagram.mjs",
     "video:linkedin": "node scripts/build-linkedin-video.mjs",
     "deploy:pages": "node scripts/deploy-gh-pages.mjs",
     "verify": "npm run check:sanitized && npm run check:render && npm run check:python && npm run check:simulator && npm run docs:build && npm run check:links"

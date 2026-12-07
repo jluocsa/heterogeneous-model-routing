@@ -13,7 +13,11 @@ description: Why no single model fits all — routing across 6 serving + 1 disco
   practicalUse="Use this reference topology when consolidating multi-region Foundry and legacy Azure OpenAI deployments under one governed enterprise gateway."
 />
 
-## 1. Why Deterministic Multi-Model Routing Beats Single-Model Endpoints
+## 1. Reference Architecture (3 Regions · 6 Serving + 1 Discovery Account)
+
+![Heterogeneous Multi-Model Routing on Azure — 3-Region AI Gateway Architecture](/architecture-diagram.png)
+
+## 2. Why Deterministic Multi-Model Routing Beats Single-Model Endpoints
 
 Enterprise AI applications rarely benefit from routing every turn to one model:
 
@@ -24,7 +28,7 @@ Enterprise AI applications rarely benefit from routing every turn to one model:
 
 ---
 
-## 2. Three-Region Account Topology (6 Serving + 1 Discovery)
+## 3. Three-Region Account Topology (6 Serving + 1 Discovery)
 
 | Logical Account | Region | Resource Kind | Role in Gateway | Deployments Served |
 | :--- | :--- | :--- | :--- | :--- |
@@ -40,7 +44,7 @@ Enterprise AI applications rarely benefit from routing every turn to one model:
 
 ---
 
-## 3. Dual-Mode HTTP `429` Spillover Strategies
+## 4. Dual-Mode HTTP `429` Spillover Strategies
 
 | Failover Mode | Routes Using It | Mechanics | Why Use This Pattern |
 | :--- | :--- | :--- | :--- |
@@ -50,7 +54,7 @@ Enterprise AI applications rarely benefit from routing every turn to one model:
 
 ---
 
-## 4. Stateless Responses &amp; Unbuffered SSE Streaming Guardrails
+## 5. Stateless Responses &amp; Unbuffered SSE Streaming Guardrails
 
 - **Stateless Responses Boundary:** Multi-backend failover is incompatible with server-side stateful threads (`previous_response_id`, `conversation`, `store: true`, `background: true`) because Attempt 2 may land on a different Azure account that does not hold Attempt 1's stored response state. The gateway rejects stateful parameters inbound (`400 stateless_requests_only`) and forces `"store": false` on every forwarded `/responses` payload.
 - **Streaming-Safe Replay:** APIM sets `buffer-request-body="true"` (so pre-stream `429` responses can cleanly replay the original request) and **`buffer-response="false"`** (so `text/event-stream` SSE tokens stream immediately to callers without gateway buffering), with `timeout="240"` for long frontier reasoning runs.
@@ -58,7 +62,7 @@ Enterprise AI applications rarely benefit from routing every turn to one model:
 
 ---
 
-## 5. Official Microsoft Learn Grounding
+## 6. Official Microsoft Learn Grounding
 
 - [Use a gateway in front of multiple model deployments (Azure Architecture Center)](https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/generative-ai-gateway-multiple-models)
 - [Azure API Management Backends &amp; Circuit Breakers](https://learn.microsoft.com/en-us/azure/api-management/backends)

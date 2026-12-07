@@ -35,36 +35,9 @@ This repository provides a **deterministic, spec-driven AI gateway reference imp
 
 ## Architecture Overview (3 Regions · 6 Serving + 1 Discovery Account)
 
-```mermaid
-flowchart LR
-    client([Client / Agent]) --> apim["APIM Inference Gateway<br/>/inference/v1/{chat/completions | responses}<br/>Generated policy.xml · Managed Identity"]
+[![Heterogeneous Multi-Model Routing on Azure — 3-Region AI Gateway Architecture](docs/public/architecture-diagram.png)](https://jluocsa.github.io/heterogeneous-model-routing/architecture/)
 
-    subgraph east["East US 2"]
-        f3["foundry3 · AIServices<br/>gpt-6.2-sol (Responses only)<br/>gpt-5-pro (Responses only)<br/>gpt-5.6-terra-ptu → gpt-5.6-terra-std (SKU-aware 429)"]
-        f4["foundry4 · Classic OpenAI<br/>legacy-gpt-4o"]
-        f5["foundry5 · AIServices<br/>Discovery only (no RBAC / no backend)"]
-        pool{"gpt54mini-pool<br/>Priority Pool + 429 Circuit Breaker"}
-        f6["foundry6 · AIServices<br/>gpt-5.4-mini (Priority 1)"]
-        f7["foundry7 · AIServices<br/>gpt-5.4-mini (Priority 2)"]
-        f5 -. control-plane metadata .-> f4
-        pool -->|P1 healthy| f6
-        pool -.->|429 Retry-After| f7
-    end
-
-    subgraph central["Central US"]
-        f2["foundry2 · AIServices<br/>gpt-5-mini-ptu → gpt-5-mini-tpm (429)<br/>gpt-5-nano (sibling unaffected)"]
-    end
-
-    subgraph sweden["Sweden Central"]
-        f1["foundry1 · AIServices<br/>gpt-4.1 (EU residency)"]
-    end
-
-    apim -->|"gpt-6.2-sol / gpt-5-pro / gpt-5.6-terra"| f3
-    apim -->|"legacy-gpt-4o"| f4
-    apim -->|"gpt-5.4-mini"| pool
-    apim -->|"gpt-5-mini / gpt-5-nano"| f2
-    apim -->|"gpt-4.1"| f1
-```
+> **Spec-driven single source of truth:** [`config/routes.json`](config/routes.json) generates [`policies/policy.xml`](policies/policy.xml), [`openapi.json`](openapi.json), and drives [`infra/main.bicep`](infra/main.bicep) and the browser Route Simulator ([**Full Architecture Reference →**](https://jluocsa.github.io/heterogeneous-model-routing/architecture/) · regenerate diagram via `npm run diagram:build`).
 
 ---
 
