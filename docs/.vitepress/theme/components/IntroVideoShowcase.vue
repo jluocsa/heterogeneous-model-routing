@@ -1,14 +1,70 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
+
+const VIDEO_MP4 = '/video/heterogeneous-model-routing-intro.mp4?v=2'
+const VIDEO_POSTER = '/video/heterogeneous-model-routing-intro-poster.png?v=2'
+const VIDEO_VTT = '/video/heterogeneous-model-routing-intro.vtt?v=2'
 
 const videoRef = ref<HTMLVideoElement | null>(null)
 const sectionRef = ref<HTMLElement | null>(null)
+const isMounted = ref(false)
+const isMobileTouch = ref(false)
 const isPlaying = ref(false)
 const hasStarted = ref(false)
 const mutedFallback = ref(false)
 const loadError = ref(false)
+const stallDiagnostics = ref('')
 const trackedEvents = new Set<string>()
+let stallTimer: ReturnType<typeof setTimeout> | null = null
+let recoveredCurrentFilm = false
+let isRecovering = false
+
+function clearStallTimer() {
+  if (stallTimer !== null) {
+    clearTimeout(stallTimer)
+    stallTimer = null
+  }
+}
+
+function captureDiag(el: HTMLVideoElement | null) {
+  if (!el) return ''
+  const srcName = (el.currentSrc || el.getAttribute('src') || '').split('/').pop() || 'none'
+  const errCode = el.error ? String(el.error.code) : '0'
+  const dur = Number.isFinite(el.duration) ? el.duration.toFixed(1) : 'NaN'
+  return `${srcName} · rs=${el.readyState} ns=${el.networkState} dur=${dur} err=${errCode}`
+}
+
+function scheduleStallCheck() {
+  clearStallTimer()
+  stallTimer = setTimeout(() => {
+    const el = videoRef.value
+    if (!el || el.paused) return
+    if (el.readyState >= 2 && Number.isFinite(el.duration) && el.duration > 0) return
+
+    if (!recoveredCurrentFilm) {
+      recoveredCurrentFilm = true
+      isRecovering = true
+      el.src = withBase(VIDEO_MP4)
+      el.load()
+      el.play().catch(() => {})
+      isRecovering = false
+      clearStallTimer()
+      stallTimer = setTimeout(() => {
+        const cur = videoRef.value
+        if (!cur) return
+        if (cur.readyState < 2 || !Number.isFinite(cur.duration) || cur.duration <= 0) {
+          stallDiagnostics.value = captureDiag(cur)
+          loadError.value = true
+        }
+      }, 3500)
+      return
+    }
+
+    stallDiagnostics.value = captureDiag(el)
+    loadError.value = true
+  }, 4000)
+}
 
 type GoatCounterWindow = Window & {
   goatcounter?: {
@@ -57,10 +113,44 @@ function startPlayback(el: HTMLVideoElement) {
   }
 }
 
+function onVideoPlay() {
+  isPlaying.value = true
+  hasStarted.value = true
+  loadError.value = false
+  stallDiagnostics.value = ''
+  scheduleStallCheck()
+}
+
+function onVideoPlaying() {
+  clearStallTimer()
+  isPlaying.value = true
+  hasStarted.value = true
+  loadError.value = false
+  stallDiagnostics.value = ''
+}
+
+function onVideoPause() {
+  if (!isRecovering) {
+    clearStallTimer()
+  }
+  isPlaying.value = false
+}
+
+function onVideoError() {
+  if (isRecovering || !videoRef.value?.getAttribute('src')) return
+  clearStallTimer()
+  stallDiagnostics.value = captureDiag(videoRef.value)
+  loadError.value = true
+  isPlaying.value = false
+}
+
 function onTimeUpdate() {
   const el = videoRef.value
   if (!el) return
-  if (el.currentTime > 0.05) hasStarted.value = true
+  if (el.currentTime > 0.05) {
+    clearStallTimer()
+    hasStarted.value = true
+  }
   if (el.currentTime >= 3) {
     trackVideoEvent('hmr-video-play-trailer', 'Model Routing 1:41 Trailer Played (>=3s)')
   }
@@ -88,13 +178,32 @@ function playWithSound() {
   startPlayback(el)
 }
 
+function isMobileTouchViewport() {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(hover: none), (pointer: coarse), (max-width: 768px)').matches
+  )
+}
+
 onMounted(() => {
   if (typeof window === 'undefined') return
+  isMobileTouch.value = isMobileTouchViewport()
+  isMounted.value = true
   const hash = window.location.hash
   if (hash === '#trailer' || hash === '#overview-video') {
     setTimeout(() => {
       sectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }, 120)
+  }
+})
+
+onBeforeUnmount(() => {
+  clearStallTimer()
+  const el = videoRef.value
+  if (el) {
+    el.pause()
+    el.removeAttribute('src')
+    el.load()
   }
 })
 </script>
@@ -121,7 +230,7 @@ onMounted(() => {
           <div class="ivs-actions">
             <a
               class="ms-btn ms-btn-primary ivs-dl-btn"
-              :href="withBase('/video/heterogeneous-model-routing-intro.mp4?v=1')"
+              :href="withBase(VIDEO_MP4)"
               download="heterogeneous-model-routing-intro.mp4"
               @click="onDownloadClick"
             >
@@ -138,34 +247,40 @@ onMounted(() => {
 
         <div class="ivs-player-wrap" :class="{ 'is-playing': isPlaying }">
           <video
+            v-if="isMounted"
             ref="videoRef"
             class="ivs-video"
+            :src="withBase(VIDEO_MP4)"
             controls
             playsinline
-            preload="metadata"
-            :poster="withBase('/video/heterogeneous-model-routing-intro-poster.png?v=1')"
+            preload="auto"
+            :poster="withBase(VIDEO_POSTER)"
             @timeupdate="onTimeUpdate"
             @volumechange="onVolumeChange"
-            @play="isPlaying = true; hasStarted = true; loadError = false"
-            @pause="isPlaying = false"
+            @play="onVideoPlay"
+            @playing="onVideoPlaying"
+            @pause="onVideoPause"
             @ended="onVideoEnded"
-            @error="loadError = true; isPlaying = false"
+            @error="onVideoError"
           >
-            <source
-              :src="withBase('/video/heterogeneous-model-routing-intro.mp4?v=1')"
-              type="video/mp4"
-            />
             <track
-              kind="subtitles"
+              v-if="!isMobileTouch"
+              kind="captions"
               label="English (Synchronized Captions)"
               srclang="en"
-              :src="withBase('/video/heterogeneous-model-routing-intro.vtt?v=1')"
+              :src="withBase(VIDEO_VTT)"
             />
             Your browser does not support HTML5 video.
           </video>
+          <img
+            v-else
+            class="ivs-video"
+            :src="withBase(VIDEO_POSTER)"
+            alt="Why No Single Model Fits All — Built & Proven Locally"
+          />
 
           <button
-            v-if="!isPlaying && !hasStarted && !loadError"
+            v-if="isMounted && !isPlaying && !hasStarted && !loadError"
             type="button"
             class="ivs-play-overlay"
             aria-label="Play Intro Trailer with sound"
@@ -189,14 +304,15 @@ onMounted(() => {
           Your mobile browser started playback muted — tap the speaker icon on the player for narration.
         </p>
         <p v-if="loadError" class="ivs-mobile-hint">
-          Inline video playback was blocked by this browser.
+          Inline video playback stalled or was blocked by this browser.
           <a
-            :href="withBase('/video/heterogeneous-model-routing-intro.mp4?v=1')"
+            :href="withBase(VIDEO_MP4)"
             target="_blank"
             rel="noopener"
           >
             Open MP4 directly in your device player &nearr;
           </a>
+          <span v-if="stallDiagnostics"> ({{ stallDiagnostics }})</span>
         </p>
       </div>
     </div>

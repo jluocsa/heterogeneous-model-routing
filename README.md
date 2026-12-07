@@ -13,7 +13,7 @@
 
 [![Watch the 1:41 Heterogeneous Multi-Model Routing Intro Trailer](docs/public/video/readme-video-card.png)](https://jluocsa.github.io/heterogeneous-model-routing/#trailer)
 
-> Direct browser playback with sound, live Route Simulator proof, and synchronized captions on the [live site](https://jluocsa.github.io/heterogeneous-model-routing/#trailer) — or [stream / download the 1080p MP4 directly](https://jluocsa.github.io/heterogeneous-model-routing/video/heterogeneous-model-routing-intro.mp4?v=1).
+> Direct browser playback with sound, live Route Simulator proof, and synchronized captions on the [live site](https://jluocsa.github.io/heterogeneous-model-routing/#trailer) — or [stream / download the 1080p MP4 directly](https://jluocsa.github.io/heterogeneous-model-routing/video/heterogeneous-model-routing-intro.mp4?v=2).
 
 ---
 
