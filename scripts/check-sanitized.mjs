@@ -9,6 +9,7 @@ const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'cache', 'build', '__
 const TEXT_EXTS = new Set([
   '.md', '.vue', '.mts', '.ts', '.js', '.mjs', '.py', '.html',
   '.kql', '.xml', '.bicep', '.svg', '.yml', '.yaml', '.json', '.ps1', '.http', '.cff',
+  '.srt', '.vtt', '.txt',
 ])
 
 // Public well-known Azure built-in role IDs and synthetic test-only placeholder GUIDs.
