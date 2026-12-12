@@ -28,8 +28,8 @@ const ROOT = path.resolve(path.dirname(SELF), '..')
 const DEFAULT_REPO_SLUG = 'jluocsa/heterogeneous-model-routing'
 const DEFAULT_MODELS = ['openai/gpt-4.1', 'openai/gpt-4.1-mini', 'openai/gpt-4o-mini']
 const MODELS_ENDPOINT = process.env.GITHUB_MODELS_ENDPOINT || 'https://models.github.ai/inference/chat/completions'
-const DEFAULT_MAX_CHUNK_CHARS = 30000
-const MAX_REVIEW_CHUNKS = 8
+const DEFAULT_MAX_CHUNK_CHARS = 20000
+const MAX_REVIEW_CHUNKS = 10
 
 const PROTECTED_EXACT = new Set([
   'scripts/check-sanitized.mjs',
