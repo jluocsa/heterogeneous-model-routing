@@ -102,8 +102,10 @@ See the [Deployment Guide & 11-Point Live Azure Acceptance Checklist](https://jl
 
 ```bash
 npm ci
-npm run verify      # sanitization + render --check + 40 Python tests + demo + simulator parity + VitePress build + link integrity
-npm run docs:dev    # local VitePress site + interactive Route & Failover Simulator
+npm run verify          # sanitization + render --check + 40 Python tests + demo + simulator parity + VitePress build + link integrity
+npm run check:pr-agent  # PR ARB reviewer, ship CLI & git pre-push hook self-tests
+npm run docs:dev        # local VitePress site + interactive Route & Failover Simulator
+npm run ship -- "feat(scope): short summary" --watch   # Branch -> PR -> ARB Review -> Approve -> Merge -> Pages
 ```
 
 ---
