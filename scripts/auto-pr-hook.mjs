@@ -339,7 +339,7 @@ function runLocalFallbackReviewAndMerge(prNumber, branch) {
         allowFail: true,
       }
     )
-    hookLog(`Local pr-agent-review exit=${reviewRes.status}: ${(reviewRes.stdout || reviewRes.stderr || '').trim().slice(-400)}`)
+    hookLog(`Local pr-agent-review exit=${reviewRes.status}: ${`${reviewRes.stdout || ''}\n${reviewRes.stderr || ''}`.trim().slice(-600)}`)
     if (reviewRes.status !== 0) return
 
     // Confirm PR merged, then publish freshly merged origin/main to gh-pages.
