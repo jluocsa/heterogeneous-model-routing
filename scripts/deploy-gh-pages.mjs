@@ -22,6 +22,21 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hmr-gh-pages-'))
 try {
   fs.cpSync(DIST, tmpDir, { recursive: true })
   execFileSync('git', ['init', '-b', 'gh-pages'], { cwd: tmpDir, stdio: 'inherit', windowsHide: true })
+
+  const ensureGitConfig = (key, fallback) => {
+    try {
+      const existing = execFileSync('git', ['config', '--get', key], {
+        cwd: tmpDir,
+        encoding: 'utf8',
+        windowsHide: true,
+      }).trim()
+      if (existing) return
+    } catch {}
+    execFileSync('git', ['config', key, fallback], { cwd: tmpDir, stdio: 'inherit', windowsHide: true })
+  }
+  ensureGitConfig('user.name', 'github-actions[bot]')
+  ensureGitConfig('user.email', '41898282+github-actions[bot]@users.noreply.github.com')
+
   execFileSync('git', ['add', '-A'], { cwd: tmpDir, stdio: 'inherit', windowsHide: true })
   execFileSync(
     'git',
@@ -29,7 +44,22 @@ try {
     { cwd: tmpDir, stdio: 'inherit', windowsHide: true }
   )
   execFileSync('git', ['remote', 'add', 'origin', remoteUrl], { cwd: tmpDir, stdio: 'inherit', windowsHide: true })
-  execFileSync('git', ['push', '-f', 'origin', 'gh-pages'], { cwd: tmpDir, stdio: 'inherit', windowsHide: true })
+
+  const pushEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' }
+  const token = (process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '').trim()
+  if (token && /^https:\/\/github\.com\//i.test(remoteUrl)) {
+    const basicAuth = Buffer.from(`x-access-token:${token}`).toString('base64')
+    pushEnv.GIT_CONFIG_COUNT = '1'
+    pushEnv.GIT_CONFIG_KEY_0 = 'http.https://github.com/.extraheader'
+    pushEnv.GIT_CONFIG_VALUE_0 = `AUTHORIZATION: basic ${basicAuth}`
+  }
+
+  execFileSync('git', ['push', '-f', 'origin', 'gh-pages'], {
+    cwd: tmpDir,
+    env: pushEnv,
+    stdio: 'inherit',
+    windowsHide: true,
+  })
   console.log('✅ Pushed static build + .nojekyll to origin/gh-pages')
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true })

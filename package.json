@@ -18,6 +18,10 @@
     "diagram:build": "node scripts/build-architecture-diagram.mjs",
     "video:linkedin": "node scripts/build-linkedin-video.mjs",
     "deploy:pages": "node scripts/deploy-gh-pages.mjs",
+    "hooks:install": "node scripts/install-hooks.mjs",
+    "prepare": "node scripts/install-hooks.mjs",
+    "ship": "node scripts/ship-pr.mjs",
+    "check:pr-agent": "node scripts/pr-agent-review.mjs --self-test && node scripts/ship-pr.mjs --self-test && node scripts/auto-pr-hook.mjs --self-test",
     "verify": "npm run check:sanitized && npm run check:render && npm run check:python && npm run check:simulator && npm run docs:build && npm run check:links"
   },
   "devDependencies": {
