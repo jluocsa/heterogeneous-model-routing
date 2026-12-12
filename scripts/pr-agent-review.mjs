@@ -33,6 +33,8 @@ const MAX_REVIEW_CHUNKS = 10
 
 const PROTECTED_EXACT = new Set([
   'scripts/check-sanitized.mjs',
+  'scripts/auto-improve-daemon.mjs',
+  'scripts/auto-improve-service.mjs',
   'scripts/pr-agent-review.mjs',
   'scripts/ship-pr.mjs',
   'scripts/auto-pr-hook.mjs',
@@ -707,7 +709,7 @@ async function runSelfTest() {
   if (checkProtectedFiles(['docs/index.md']).length !== 0) {
     throw new Error('Expected non-protected file to pass')
   }
-  if (checkProtectedFiles(['scripts/check-sanitized.mjs', '.githooks/pre-push', '.github/workflows/pr-agent-review-merge.yml']).length !== 3) {
+  if (checkProtectedFiles(['scripts/check-sanitized.mjs', 'scripts/auto-improve-daemon.mjs', 'scripts/auto-improve-service.mjs', '.githooks/pre-push', '.github/workflows/pr-agent-review-merge.yml']).length !== 5) {
     throw new Error('Expected 3 protected path violations')
   }
 
@@ -1112,10 +1114,14 @@ async function main() {
     throw new Error(`PR #${pr.number} failed post-review eligibility re-check: ${latestEligibility.reason}`)
   }
 
-  const currentRemoteBaseSha = runCmd('git', ['ls-remote', '--heads', 'origin', baseRef], { cwd: candidateDir, allowFail: true })
-    .stdout.trim()
-    .split(/\s+/)[0]
-  if (currentRemoteBaseSha && currentRemoteBaseSha.toLowerCase() !== verifiedBaseSha.toLowerCase()) {
+  const remoteBaseRes = runCmd('git', ['ls-remote', '--heads', 'origin', baseRef], { cwd: candidateDir, allowFail: true })
+  const currentRemoteBaseSha = (remoteBaseRes.status === 0 ? remoteBaseRes.stdout.trim().split(/\s+/)[0] : '').trim()
+  if (!currentRemoteBaseSha) {
+    throw new Error(
+      `Fail-closed base check: unable to resolve current remote SHA for \`origin/${baseRef}\`; refusing to approve or merge.`
+    )
+  }
+  if (currentRemoteBaseSha.toLowerCase() !== verifiedBaseSha.toLowerCase()) {
     throw new Error(
       `Base branch \`${baseRef}\` advanced during verification/review (${verifiedBaseSha.slice(0, 12)} -> ${currentRemoteBaseSha.slice(0, 12)}); re-run against latest \`${baseRef}\` before merging.`
     )

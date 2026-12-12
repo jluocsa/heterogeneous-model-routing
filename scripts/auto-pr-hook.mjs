@@ -140,7 +140,16 @@ function runSanitizeCheck(commitSha = '') {
     runCmd('git', ['worktree', 'add', '--detach', tmpDir, commitSha])
     const localSan = path.join(ROOT, '.sanitize-local.txt')
     if (fs.existsSync(localSan)) fs.copyFileSync(localSan, path.join(tmpDir, '.sanitize-local.txt'))
-    runCmd(process.execPath, [path.join(ROOT, 'scripts', 'check-sanitized.mjs')], { cwd: tmpDir, inherit: true })
+    // Copy trusted sanitizer into tmpDir/scripts so import.meta.url scans tmpDir (exact immutable commit) using trusted rules.
+    const tmpScripts = path.join(tmpDir, 'scripts')
+    fs.mkdirSync(tmpScripts, { recursive: true })
+    const trustedCopy = path.join(tmpScripts, '.check-sanitized-trusted.mjs')
+    fs.copyFileSync(path.join(ROOT, 'scripts', 'check-sanitized.mjs'), trustedCopy)
+    try {
+      runCmd(process.execPath, [trustedCopy], { cwd: tmpDir, inherit: true })
+    } finally {
+      fs.rmSync(trustedCopy, { force: true })
+    }
   } finally {
     runCmd('git', ['worktree', 'remove', '--force', tmpDir], { allowFail: true })
     fs.rmSync(tmpDir, { recursive: true, force: true })
@@ -517,11 +526,17 @@ function main() {
     if (decision.action === 'pass') continue
 
     if (decision.action === 'redirect-main-to-pr') {
-      runCmd('git', ['fetch', 'origin', 'main'], { allowFail: true })
-      const ahead = Number(
-        runCmd('git', ['rev-list', '--count', `origin/main..${update.localSha}`], { allowFail: true }).stdout.trim() || '0'
-      )
-      if (ahead === 0) continue
+      runCmd('git', ['fetch', 'origin', 'main'])
+      const originMainSha = runCmd('git', ['rev-parse', 'origin/main']).stdout.trim()
+      if (update.localSha === originMainSha) continue
+
+      const aheadRes = runCmd('git', ['rev-list', '--count', `${originMainSha}..${update.localSha}`])
+      const ahead = Number(aheadRes.stdout.trim())
+      if (!Number.isInteger(ahead) || ahead <= 0) {
+        console.error('🛡️  Auto-PR Hook: blocked force-push / non-fast-forward rollback to `origin/main` (set BYPASS_PR_HOOK=1 to override explicitly).')
+        redirectedMain = true
+        continue
+      }
 
       console.log('🛡️  Auto-PR Hook: redirecting direct push on `main` into an automated PR...')
       runSanitizeCheck(update.localSha)
@@ -542,10 +557,12 @@ function main() {
         spawnDetachedWorker(['--watch-pr', m[1], prBranch])
       }
 
+      // Only reset local `main` when HEAD is clean, checked out on `main`, AND matches the exact commit preserved on `prBranch`.
       const dirty = runCmd('git', ['status', '--porcelain'], { allowFail: true }).stdout.trim()
       const curBranch = runCmd('git', ['branch', '--show-current'], { allowFail: true }).stdout.trim()
-      if (!dirty && curBranch === 'main') {
-        runCmd('git', ['reset', '--hard', 'origin/main'], { allowFail: true })
+      const curHeadSha = runCmd('git', ['rev-parse', 'HEAD'], { allowFail: true }).stdout.trim()
+      if (!dirty && curBranch === 'main' && curHeadSha === update.localSha) {
+        runCmd('git', ['reset', '--hard', originMainSha], { allowFail: true })
         console.log('   Reset clean local `main` to `origin/main` (run `git pull` once the PR auto-merges).')
       }
       redirectedMain = true

@@ -23,6 +23,8 @@ on:
       - main
       - gh-pages
       - 'improve/auto-*'
+      - 'draft/*'
+      - 'manual/*'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
