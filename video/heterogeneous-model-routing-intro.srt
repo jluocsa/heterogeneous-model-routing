@@ -1,0 +1,119 @@
+1
+00:00:00,650 --> 00:00:03,599
+No single LLM fits every enterprise prompt.
+
+2
+00:00:03,901 --> 00:00:07,256
+Production AI systems mix nano routers, PTU workhorses,
+
+3
+00:00:07,454 --> 00:00:10,740
+Responses-only frontier models like GPT-6.2 Sol,
+
+4
+00:00:10,926 --> 00:00:13,611
+and legacy deployments across regions.
+
+5
+00:00:13,611 --> 00:00:18,009
+Naive gateways break fast— tripping sibling models on 429 bursts,
+
+6
+00:00:18,009 --> 00:00:20,671
+failing GPT-5.6 PTU cache breakpoints,
+
+7
+00:00:20,891 --> 00:00:23,066
+or breaking failover on stateful threads.
+
+8
+00:00:23,787 --> 00:00:26,640
+Heterogeneous Multi-Model Routing on Azure turns one
+
+9
+00:00:26,640 --> 00:00:30,053
+declarative routes.json file into verified APIM policy XML,
+
+10
+00:00:30,321 --> 00:00:34,210
+OpenAPI 3.0.3, and keyless Managed Identity Bicep—
+
+11
+00:00:34,210 --> 00:00:37,137
+covering 8 models, 6 serving accounts across 3 regions,
+
+12
+00:00:37,381 --> 00:00:41,085
+classic Azure OpenAI alongside modern Foundry AI Services,
+
+13
+00:00:41,085 --> 00:00:42,820
+and zero upstream API keys.
+
+14
+00:00:43,548 --> 00:00:49,267
+Inside the zero-telemetry browser simulator, trace every request path live.
+
+15
+00:00:49,267 --> 00:00:50,169
+On GPT-5.6 Terra,
+
+16
+00:00:50,552 --> 00:00:54,476
+attempt one strips unsupported cache breakpoints on PTU,
+
+17
+00:00:54,476 --> 00:00:58,561
+and 429 spillover restores them intact on Standard PAYG.
+
+18
+00:00:58,561 --> 00:00:59,464
+On GPT-6.2 Sol,
+
+19
+00:00:59,464 --> 00:01:03,029
+invalid Chat Completions and stateful threads are blocked at the edge—
+
+20
+00:01:03,029 --> 00:01:07,403
+while priority pools fail over cleanly across accounts on Retry-After.
+
+21
+00:01:08,109 --> 00:01:10,426
+Verify every failover path offline with
+
+22
+00:01:10,426 --> 00:01:12,810
+zero Azure credentials or cloud cost.
+
+23
+00:01:13,112 --> 00:01:15,369
+One command checks policy drift against routes.json,
+
+24
+00:01:15,369 --> 00:01:18,008
+runs 40 Python unit and loopback SSE tests,
+
+25
+00:01:18,008 --> 00:01:21,409
+validates 8 mocked deployment preflight checks,
+
+26
+00:01:21,595 --> 00:01:25,229
+and compiles keyless Managed Identity Bicep before you ever run what-if.
+
+27
+00:01:25,940 --> 00:01:30,484
+Open-source under MIT and CC BY 4.0, with zero telemetry.
+
+28
+00:01:30,774 --> 00:01:33,273
+Run the local failover lab in 10 seconds,
+
+29
+00:01:33,459 --> 00:01:36,098
+inspect the generated APIM policy,
+
+30
+00:01:36,098 --> 00:01:37,938
+and star the repo on GitHub today.
